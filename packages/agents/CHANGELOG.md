@@ -1,5 +1,13 @@
 # @cloudflare/agents
 
+## 0.12.5
+
+### Patch Changes
+
+- [#1532](https://github.com/cloudflare/agents/pull/1532) [`0a2d6df`](https://github.com/cloudflare/agents/commit/0a2d6dfb73f9362f84ed5cd76f73f4696e10d3bd) Thanks [@threepointone](https://github.com/threepointone)! - Revert the Streamable HTTP server-to-client MCP routing change from PR [#1514](https://github.com/cloudflare/agents/issues/1514), which routed related messages such as elicitation requests over the originating POST response when no standalone SSE stream was open.
+
+- [#1533](https://github.com/cloudflare/agents/pull/1533) [`8f699fe`](https://github.com/cloudflare/agents/commit/8f699fe19df002a2695ef9c04cc407a890aca6bc) Thanks [@mattzcarey](https://github.com/mattzcarey)! - `McpAgent.elicitInput` now accepts an optional `options.relatedRequestId`, forwarded to the underlying transport so the elicitation request routes through the originating POST response stream per the Streamable HTTP spec. Callers should pass `{ relatedRequestId: extra.requestId }` from inside a tool handler.
+
 ## 0.12.4
 
 ### Patch Changes
