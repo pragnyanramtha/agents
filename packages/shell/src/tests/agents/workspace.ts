@@ -424,4 +424,38 @@ export class TestWorkspaceAgent extends Agent {
       return { error: (e as Error).message };
     }
   }
+
+  async recursiveRmRangeScanProbe(): Promise<{
+    statements: string[];
+    remaining: string[];
+  }> {
+    const statements: string[] = [];
+    const namespace = "rangeScan";
+    const tableName = `cf_workspace_${namespace}`;
+    const self = this;
+    const sqlBackend: SqlBackend = {
+      query(sql: string, ...params: SqlParam[]) {
+        statements.push(sql);
+        return [...self.ctx.storage.sql.exec(sql, ...params)] as never;
+      },
+      run(sql: string, ...params: SqlParam[]) {
+        statements.push(sql);
+        self.ctx.storage.sql.exec(sql, ...params);
+      }
+    };
+    const ws = new Workspace({ sql: sqlBackend, namespace });
+
+    await ws.writeFile("/tree/a.txt", "a");
+    await ws.writeFile("/tree/sub/b.txt", "b");
+    await ws.writeFile("/tree-sibling.txt", "sibling");
+    await ws.writeFile("/treeish/file.txt", "not a descendant");
+    await ws.rm("/tree", { recursive: true });
+
+    const remaining = [
+      ...this.ctx.storage.sql.exec<{ path: string }>(
+        `SELECT path FROM ${tableName} ORDER BY path`
+      )
+    ].map((row) => row.path);
+    return { statements, remaining };
+  }
 }

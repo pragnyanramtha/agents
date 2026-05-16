@@ -1512,16 +1512,16 @@ export class Workspace {
   }
 
   private async deleteDescendants(dirPath: string): Promise<void> {
-    const pattern = escapeLike(dirPath) + "/%";
+    const [rangeStart, rangeEnd] = descendantPathRange(dirPath);
     const T = this.tableName;
 
     const r2Rows = await this.sql.query<{ r2_key: string }>(
       `SELECT r2_key FROM ${T}
-      WHERE path LIKE ? ESCAPE ?
+      WHERE path >= ? AND path < ?
         AND storage_backend = 'r2'
         AND r2_key IS NOT NULL`,
-      pattern,
-      LIKE_ESCAPE
+      rangeStart,
+      rangeEnd
     );
 
     if (r2Rows.length > 0) {
@@ -1533,9 +1533,9 @@ export class Workspace {
     }
 
     await this.sql.run(
-      `DELETE FROM ${T} WHERE path LIKE ? ESCAPE ?`,
-      pattern,
-      LIKE_ESCAPE
+      `DELETE FROM ${T} WHERE path >= ? AND path < ?`,
+      rangeStart,
+      rangeEnd
     );
   }
 }
@@ -1604,6 +1604,13 @@ function getBasename(path: string): string {
   const normalized = normalizePath(path);
   if (normalized === "/") return "";
   return normalized.slice(normalized.lastIndexOf("/") + 1);
+}
+
+function descendantPathRange(dirPath: string): [string, string] {
+  const rangeStart = `${dirPath}/`;
+  // "/" is immediately followed by "0" in SQLite's default binary collation,
+  // so this selects every path prefixed by `${dirPath}/` without LIKE matching.
+  return [rangeStart, `${dirPath}0`];
 }
 
 function toFileInfo(r: {

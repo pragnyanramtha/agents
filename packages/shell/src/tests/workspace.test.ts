@@ -981,6 +981,40 @@ describe("workspace — rm", () => {
     expect(stat).toBeNull();
   });
 
+  it("rm recursive uses a range scan for descendants", async () => {
+    const agent = await freshAgent("rm-range-scan");
+    const result = (await agent.recursiveRmRangeScanProbe()) as {
+      statements: string[];
+      remaining: string[];
+    };
+
+    expect(result.remaining).toEqual([
+      "/",
+      "/tree-sibling.txt",
+      "/treeish",
+      "/treeish/file.txt"
+    ]);
+
+    const r2Select = result.statements.find((statement) =>
+      statement.includes("SELECT r2_key")
+    );
+    const descendantDelete = result.statements.find(
+      (statement) =>
+        statement.includes("DELETE FROM cf_workspace_rangeScan") &&
+        statement.includes("path >= ?")
+    );
+
+    expect(r2Select).toBeDefined();
+    expect(r2Select).toContain("path >= ?");
+    expect(r2Select).toContain("path < ?");
+    expect(r2Select).not.toMatch(/\bLIKE\b/);
+
+    expect(descendantDelete).toBeDefined();
+    expect(descendantDelete).toContain("path >= ?");
+    expect(descendantDelete).toContain("path < ?");
+    expect(descendantDelete).not.toMatch(/\bLIKE\b/);
+  });
+
   it("rm throws on missing path", async () => {
     const agent = await freshAgent("rm-missing");
     const result = await agent.rmCall("/ghost");
